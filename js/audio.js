@@ -1,110 +1,33 @@
 /* Voice and sound effects.
  *
- * Every spoken piece is { key, text } with a fixed key ("p.howMuch", "num.7",
- * "op.plus"). A key listed in data.RECORDINGS plays that checked recording;
- * everything else is read by the device's Hebrew voice. Neighbouring pieces
- * without a recording are read as one sentence, so the voice doesn't pause
- * between words and two voices never meet inside one phrase.
+ * The voice is recorded (the Hebrew voice kit: js/voice.js, js/player.js, made
+ * by tools/voice/build.py). js/voice-start.js puts its player on App.voice.
+ * Every spoken piece is { key, text }; the pieces of one sentence are said as one
+ * sound, put together from their clips. The device's own Hebrew voice speaks only
+ * while the clips have not arrived. say() resolves null when nothing could be heard,
+ * so the app can show the words instead.
  * Sound effects are synthesized with WebAudio, so nothing needs downloading. */
 (() => {
   "use strict";
 
   const App = (window.App = window.App || {});
 
-  let rate = 0.85;
-  let voice = null;
   let ctx = null;
-  let currentAudio = null;
-  let token = 0; // bumps on every new say() / stop(), cancelling older chains
-
-  const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
-  const recordings = () => (App.data && App.data.RECORDINGS) || {};
-
-  function pickVoice() {
-    if (!synth) return;
-    const voices = synth.getVoices();
-    const he = voices.filter((v) => /^he|^iw/i.test(v.lang));
-    // Prefer a local (offline) voice.
-    voice = he.find((v) => v.localService) || he[0] || null;
-  }
-  if (synth) {
-    pickVoice();
-    synth.addEventListener && synth.addEventListener("voiceschanged", pickVoice);
-  }
-
-  function playFile(src) {
-    return new Promise((resolve) => {
-      const a = new Audio(src);
-      currentAudio = a;
-      a.playbackRate = Math.max(0.6, Math.min(1.2, rate / 0.85));
-      const finish = () => {
-        if (currentAudio === a) currentAudio = null;
-        resolve();
-      };
-      a.onended = finish;
-      a.onerror = finish;
-      a.play().catch(finish);
-    });
-  }
-
-  function speakText(text) {
-    return new Promise((resolve) => {
-      if (!synth) {
-        setTimeout(resolve, 300 + text.length * 60);
-        return;
-      }
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "he-IL";
-      if (voice) u.voice = voice;
-      u.rate = rate;
-      let finished = false;
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(guard);
-        resolve();
-      };
-      // Some engines never fire onend; never let the exercise hang on it.
-      const guard = setTimeout(finish, 1500 + (text.length * 160) / rate);
-      u.onend = finish;
-      u.onerror = finish;
-      synth.speak(u);
-    });
-  }
+  // The player is an ES module, run after the classic scripts; wait for it.
+  const player = () =>
+    App.voice
+      ? Promise.resolve(App.voice)
+      : new Promise((r) => window.addEventListener("voice-ready", () => r(App.voice), { once: true }));
 
   function stop() {
-    token++;
-    if (synth) synth.cancel();
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio = null;
-    }
+    if (App.voice) App.voice.hush();
   }
 
-  // Recorded pieces stay separate; runs of device-voice pieces become one text.
-  function chunks(segments) {
-    const out = [];
-    for (const seg of segments) {
-      if (!seg || !seg.text) continue;
-      const file = seg.key && recordings()[seg.key];
-      const last = out[out.length - 1];
-      if (file) out.push({ file });
-      else if (last && last.text != null) last.text += " " + seg.text;
-      else out.push({ text: seg.text });
-    }
-    return out;
-  }
-
-  // say([{key, text}, ...]) — plays the pieces in order. Resolves when done or
-  // when interrupted by another say()/stop().
+  // say([{key, text}, ...]): true when said, false when something newer was said, null when silent.
   async function say(segments) {
-    stop();
-    const myToken = token;
-    for (const ch of chunks(segments)) {
-      if (myToken !== token) return;
-      if (ch.file) await playFile("audio/" + ch.file);
-      else await speakText(ch.text);
-    }
+    const texts = segments.filter((s) => s && s.text).map((s) => s.text);
+    if (!texts.length) return true;
+    return (await player()).say(texts);
   }
 
   // ---------- Sound effects ----------
@@ -155,29 +78,8 @@
   // iOS only lets audio start from a user gesture; call this from one.
   function unlock() {
     audioCtx();
-    if (synth && !unlock.done) {
-      unlock.done = true;
-      const u = new SpeechSynthesisUtterance(" ");
-      u.volume = 0;
-      synth.speak(u);
-    }
+    if (App.voice) App.voice.unlock();
   }
 
-  App.audio = {
-    say,
-    stop,
-    sfx,
-    unlock,
-    chunks,
-    setRate(r) {
-      rate = r;
-    },
-    hasHebrewVoice() {
-      pickVoice();
-      return !!voice;
-    },
-    voiceName() {
-      return voice ? voice.name : null;
-    },
-  };
+  App.audio = { say, stop, sfx, unlock };
 })();

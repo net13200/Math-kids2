@@ -1,6 +1,7 @@
 /* Offline support: everything the app needs is cached on install.
  * Bump CACHE on every release, or phones keep the old version. */
-const CACHE = "heshbon-v1";
+const CACHE = "heshbon-v2";
+const VOICE = "hebrew-voice"; // js/voice.js keeps the voice packs here itself
 const SHELL = [
   "./",
   "index.html",
@@ -13,6 +14,10 @@ const SHELL = [
   "js/store.js",
   "js/app.js",
   "js/splash.js",
+  "js/voice.js",
+  "js/player.js",
+  "js/voice-start.js",
+  "voice/clips.json",
   "manifest.webmanifest",
   "icons/icon.svg",
   "icons/icon-192.png",
@@ -30,7 +35,8 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      // "reload": from the site itself, not a file of the last version from the browser's cache.
+      .then((cache) => cache.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -39,19 +45,21 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== VOICE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.pathname.endsWith(".pack") || url.search === "?now") return; // js/voice.js handles these
+  if (url.pathname.endsWith("/listen.html")) return e.respondWith(fetch(url, { cache: "no-cache" })); // never an old one
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(
       (hit) =>
         hit ||
         fetch(e.request).then((res) => {
-          if (res.ok && new URL(e.request.url).origin === location.origin) {
+          if (res.ok && url.origin === location.origin) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(e.request, copy));
           }

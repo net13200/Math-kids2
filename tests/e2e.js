@@ -1,8 +1,10 @@
 /* End-to-end check in a phone-sized browser.
  * Run: node tests/e2e.js   (screenshots go to tests/shots/)
  *
- * speechSynthesis is replaced by a fake that "speaks" for ~15ms and records
- * what was said, so the run is fast and the spoken text can be checked. */
+ * The recorded clips are hidden (tests/voice-e2e.js checks those), so the
+ * player falls back to the device voice, and speechSynthesis is replaced by a
+ * fake that "speaks" for ~15ms and records what was said: the run is fast and
+ * the spoken text can be checked. */
 const { chromium, devices } = require("playwright");
 const http = require("http");
 const fs = require("fs");
@@ -185,6 +187,7 @@ async function enterParent(page) {
   const browser = await chromium.launch();
   const context = await browser.newContext({ ...devices["iPhone 12 Pro"] });
   await context.addInitScript(FAKE_SPEECH);
+  await context.route(/\/voice\/clips\.json/, (r) => r.fulfill({ contentType: "application/json", body: '{"packs":{},"clips":{}}' }));
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -200,7 +203,8 @@ async function enterParent(page) {
   await page.waitForSelector(".screen.home");
   await page.waitForTimeout(600);
   await shot(page, "home");
-  check((await page.evaluate(() => window.__said.join(" "))).includes("נועם"), "the car greets the child by name");
+  const greet = await page.evaluate(() => window.__said.join(" "));
+  check(greet.includes("שָׁלוֹם") && !greet.includes("נועם"), "the car greets the child, without saying the typed name");
 
   console.log("Session 1: addition level 1, with the introduction");
   await page.click("#play");

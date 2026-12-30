@@ -78,8 +78,25 @@
   async function talk(segments) {
     const g = document.querySelector(".guide");
     g && g.classList.add("talking");
-    await A.say(segments);
+    const heard = await A.say(segments);
     g && g.classList.remove("talking");
+    if (heard === null) caption(segments.map((s) => s.text).join(" "));
+  }
+
+  // When no voice can be heard at all, the words are shown instead.
+  function caption(text) {
+    let el = document.getElementById("caption");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "caption";
+      el.className = "caption";
+      el.setAttribute("role", "status");
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(caption.t);
+    caption.t = setTimeout(() => (el.hidden = true), 2500 + text.length * 70);
   }
 
   // ---------- Icons ----------
@@ -114,7 +131,6 @@
 
   function start() {
     const p = S.profile();
-    if (p) A.setRate(p.rate);
     if (!p) welcome();
     else home();
   }
@@ -179,7 +195,6 @@
   function home() {
     const p = S.profile();
     if (!p) return welcome();
-    A.setRate(p.rate);
     const kids = S.profiles();
     const kidChips =
       kids.length > 1
@@ -197,7 +212,7 @@
       <button class="round-btn" id="stickers" aria-label="המדבקות שלי">${ICON.book}<span>${p.stickers.length}</span></button>`,
       "home"
     );
-    const greet = () => talk([seg.p("hello"), seg.name(), seg.p("letsGo")]);
+    const greet = () => talk([seg.p("hello"), seg.p("letsGo")]);
     on("#guide", "click", () => {
       A.unlock();
       greet();
@@ -358,7 +373,7 @@
     on("#home", "click", home);
     A.sfx.sticker();
     await wait(500);
-    const segs = [seg.p("wellDone"), seg.name(), seg.p("done"), seg.p("newSticker")];
+    const segs = [seg.p("wellDone"), seg.p("done"), seg.p("newSticker")];
     if (s.gold.length) segs.push(seg.p("levelUp"));
     talk(segs);
   }
@@ -848,11 +863,6 @@
          }`
       : `<p class="muted">עוד אין תרגילים שחוזרות בהם טעויות.</p>`;
 
-    const voiceOk = A.hasHebrewVoice();
-    const voiceHtml = voiceOk
-      ? `<p class="muted">מושמע בקול העברי של המכשיר (${esc(A.voiceName())}).</p>`
-      : `<p class="warn">לא נמצא קול עברי במכשיר. באייפון: הגדרות ← נגישות ← תוכן מדובר ← קולות ← עברית. באנדרואיד: הגדרות ← המרת טקסט לדיבור ← התקנת עברית.</p>`;
-
     show(
       `<div class="parent-page dash">
         <div class="dash-head">
@@ -898,10 +908,9 @@
           <label class="field"><span>שם הילד</span><input type="text" id="name" maxlength="20" value="${esc(p.name)}" autocomplete="off" /></label>
           <div class="field"><span>פנייה</span>
             <div class="seg-ctl" id="gender"><button data-v="m" class="${p.gender === "m" ? "on" : ""}">בּוֹא (בן)</button><button data-v="f" class="${p.gender === "f" ? "on" : ""}">בּוֹאִי (בת)</button></div></div>
-          <div class="field"><span>מהירות הקול</span>
-            <div class="rate-row"><input type="range" id="rate" min="0.6" max="1.1" step="0.05" value="${p.rate}" /><button class="btn small" id="try">נסו</button></div></div>
-          ${voiceHtml}
-          <button class="btn" id="voice">בדיקת קול: כל המשפטים והמספרים</button>
+          <div class="field"><span>הקול</span>
+            <div class="rate-row"><span class="muted">קול מוקלט (נועה). עובד גם בלי אינטרנט.</span><button class="btn small" id="try">נסו</button></div></div>
+          <a class="btn" id="voice" href="listen.html">האזנה לכל המשפטים והמספרים</a>
           <button class="btn" id="intros">להציג שוב את ה"הֲיָדַעְתָּ?" של כל רמה</button>
         </div>
 
@@ -985,17 +994,10 @@
       p.gender = g;
       S.saveProfile(p);
     });
-    on("#rate", "change", () => {
-      p.rate = Number($("#rate").value);
-      A.setRate(p.rate);
-      S.saveProfile(p);
-    });
     on("#try", "click", () => {
       A.unlock();
-      A.setRate(Number($("#rate").value));
       A.say(questionSpeech({ t: "add", a: 45, b: 36 }));
     });
-    on("#voice", "click", voiceCheck);
     on("#intros", "click", () => {
       p.seen = {};
       S.saveProfile(p);
@@ -1033,42 +1035,6 @@
         start();
       }
     });
-  }
-
-  // Every phrase, tip and number, to hear how the device voice reads the niqqud.
-  function voiceCheck() {
-    const rows = [];
-    for (const [name, v] of Object.entries(D.PHRASES)) {
-      if (Array.isArray(v)) v.forEach((text, i) => rows.push({ key: `p.${name}.${i}`, text }));
-      else if (typeof v === "string") rows.push({ key: "p." + name, text: v });
-      else ["m", "f"].forEach((g) => rows.push(seg.p(name, g)));
-    }
-    D.TOPICS.forEach((t) => t.levels.forEach((L, i) => rows.push(seg.tip(t.id, i + 1))));
-    D.PLACES.forEach((pl, i) => rows.push({ key: "place.the." + i, text: pl.the }, { key: "place.to." + i, text: pl.to }));
-    Object.values(D.OPS).forEach((o) => rows.push(o));
-    const nums = [...Array(101).keys(), 110, 115, 125, 141, 150, 199, 200, 210, 300, 325, 400, 500, 523, 600, 700, 800, 875, 900, 999, 1000, 1005, 1020, 1100, 1300, 1332, 1530, 1999];
-    nums.forEach((n) => rows.push(seg.num(n)));
-
-    show(
-      `<div class="parent-page">
-        <div class="dash-head"><h1>בדיקת קול</h1><button class="btn small" id="back">חזרה</button></div>
-        <p class="muted">לחיצה על שורה משמיעה אותה בקול של המכשיר. אם משהו נקרא לא נכון, אפשר להחליף אותו בעתיד בהקלטה לפי המפתח שבסוגריים.</p>
-        <div class="voice-list">${rows
-          .map(
-            (r, i) => `<button class="voice-row" data-i="${i}">${ICON.speaker}<span>${esc(r.text)}</span>
-              <small dir="ltr">${esc(r.key || "")}</small></button>`
-          )
-          .join("")}</div>
-      </div>`,
-      "parent"
-    );
-    on("#back", "click", parentHome);
-    $$(".voice-row").forEach((b) =>
-      b.addEventListener("click", () => {
-        A.unlock();
-        A.say([rows[Number(b.dataset.i)]]);
-      })
-    );
   }
 
   // Start once the splash is gone (or right away if there is none).

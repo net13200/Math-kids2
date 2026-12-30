@@ -706,3 +706,7 @@ input[type="text"]:focus { outline: none; border-color: var(--leaf); }
   .answers .key { height: 50px; }
   .bpieces i.tens { height: 34px; }
 }
+
+/* The words, when no voice can be heard */
+.caption { position: fixed; inset: auto 12px calc(12px + env(safe-area-inset-bottom)); z-index: 50; margin: 0 auto; max-width: 560px; padding: 12px 16px; border-radius: 16px; background: #3a2e5c; color: #fff; font-size: 20px; line-height: 1.6; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+.caption[hidden] { display: none; }

@@ -126,10 +126,9 @@
   ];
 
   // Everything the guide says. A string, or { m, f } by how the child is addressed.
-  // Each phrase is spoken with the key "p.<name>" (or "p.<name>.m/f"), so a checked
-  // recording can replace the device voice later without code changes.
+  // Each one is recorded (tools/voice/lines.mjs collects them): after a change, run tools/voice/build.py.
   const PHRASES = {
-    hello: "שָׁלוֹם",
+    hello: "שָׁלוֹם!",
     letsGo: { m: "בּוֹא נִסַּע לְתַרְגֵּל חֶשְׁבּוֹן!", f: "בּוֹאִי נִסַּע לְתַרְגֵּל חֶשְׁבּוֹן!" },
     howMuch: "כַּמָּה זֶה",
     didYouKnow: { m: "הֲיָדַעְתָּ?", f: "הֲיָדַעַתְּ?" },
@@ -160,7 +159,7 @@
     gameWon: { m: "הִצְלַחְתָּ!", f: "הִצְלַחְתְּ!" },
     // Praise and the end of a session
     praise: ["יָפֶה מְאוֹד!", "מְצֻיָּן!", "נָכוֹן!", "כׇּל הַכָּבוֹד!", "יֹפִי!"],
-    wellDone: "כׇּל הַכָּבוֹד",
+    wellDone: "כׇּל הַכָּבוֹד!",
     done: { m: "סִיַּמְתָּ לְהַיּוֹם!", f: "סִיַּמְתְּ לְהַיּוֹם!" },
     newSticker: { m: "קִבַּלְתָּ מַדְבֵּקָה!", f: "קִבַּלְתְּ מַדְבֵּקָה!" },
     levelUp: { m: "וְעָבַרְתָּ שָׁלָב! מַדְבֵּקַת זָהָב!", f: "וְעָבַרְתְּ שָׁלָב! מַדְבֵּקַת זָהָב!" },
@@ -202,7 +201,6 @@
     GOLD,
     SESSION_SIZE: 6, // column exercises; a game round comes after them
     REVIEW_SHARE: 0.2, // share of a session from the level below
-    RECORDINGS: {}, // key → file under audio/, for checked recordings (none yet)
     topic: (id) => TOPICS.find((t) => t.id === id),
     game: (id) => GAMES.find((g) => g.id === id),
   };
