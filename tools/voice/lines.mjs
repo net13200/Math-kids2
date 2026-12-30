@@ -35,7 +35,8 @@ export function lines() {
   for (const t of TOPICS) for (const L of t.levels) add("tips", "הֲיָדַעְתָּ?", L.tip);
 
   const num = (t, after = 0.12) => add("numbers", "מספרים", t + ".", after);
-  for (let n = 0; n <= 99; n++) num(words(n));
+  // 61–69 are put together from שִׁשִּׁים and "וְאַחַת"…: said in one breath, the voice swallows its first i.
+  for (let n = 0; n <= 99; n++) if (n < 61 || n > 69) num(words(n), n === 60 ? 0.04 : 0.12);
   for (let h = 100; h <= 900; h += 100) num(words(h), 0.02);
   const rest = (n, head) => words(n).slice(words(head).length + 1);
   for (let n = 1; n < 100; n++) if (n < 20 || n % 10 === 0) num(rest(100 + n, 100));
