@@ -1,3 +1,4 @@
 tests/shots/
 node_modules/
 tools/voice/takes/
+__pycache__/
