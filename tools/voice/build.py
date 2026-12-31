@@ -107,7 +107,11 @@ def main():
                 old.unlink()
         (OUT / packs[name]).write_bytes(data)
         print(f"{packs[name]}: {len(data) // 1024} KB")
-    (OUT / "clips.json").write_text(json.dumps({"voice": cfg["voice"], "packs": packs, "titles": titles, "clips": clips}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    # fresh: the lines the last build that changed anything made anew, for listen.html to put first.
+    old = json.loads((OUT / "clips.json").read_text(encoding="utf-8")) if (OUT / "clips.json").exists() else None
+    changed = [k for k, c in clips.items() if old and old["clips"].get(k, [None] * 4)[3] != c[3]]
+    fresh = changed if changed else [k for k in (old or {}).get("fresh", []) if k in clips]
+    (OUT / "clips.json").write_text(json.dumps({"voice": cfg["voice"], "packs": packs, "titles": titles, "clips": clips, "fresh": fresh}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 if __name__ == "__main__":

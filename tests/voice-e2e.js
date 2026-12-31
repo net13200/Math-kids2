@@ -107,6 +107,11 @@ async function run(type, url) {
   await page.goto(url + "listen.html");
   await page.waitForSelector("details");
   const before = await page.$$eval(".line", (l) => l.length);
+  const fresh = (JSON.parse(fs.readFileSync(path.join(ROOT, "voice/clips.json"), "utf8")).fresh || []).length;
+  if (fresh) {
+    const top = await page.$eval("details", (d) => [d.querySelector("summary").textContent, d.querySelectorAll(".line").length]);
+    check(top[0].includes("תוקן או חדש") && top[1] === fresh, `on a first visit, the lines the last recording changed come first (${top[1]} of ${fresh})`);
+  }
   await page.route(/voice\/clips\.json\?now/, async (route) => {
     const res = await route.fetch();
     const list = await res.json();

@@ -40,13 +40,14 @@
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
   // Each mark is kept with the clip's id, so a line that was made again is to be heard again.
-  const { clips, titles } = await newest();
+  const { clips, titles, fresh = [] } = await newest();
   const ALL = Object.keys(clips);
   const still = (o) => new Set(Object.keys(o || {}).filter((k) => clips[k]?.[3] === o[k]));
   const bad = still(saved.bad);
   const heard = still(saved.heard);
-  // Lines made again after they were heard, and lines added since the last visit: first in the list until heard.
-  const AGAIN = ALL.filter((k) => !heard.has(k) && (saved.heard?.[k] || saved.again?.includes(k) || (saved.all && !saved.all.includes(k))));
+  // Lines made again after they were heard, lines added since the last visit, and those the last recording
+  // made anew (fresh, from build.py): first in the list until heard.
+  const AGAIN = ALL.filter((k) => !heard.has(k) && (fresh.includes(k) || saved.heard?.[k] || saved.again?.includes(k) || (saved.all && !saved.all.includes(k))));
   const player = new Audio();
   let run = 0;
   const lines = new Map();
